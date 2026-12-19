@@ -4,7 +4,7 @@
 
 The application is built with **React, Node.js, Express, Prisma, and PostgreSQL**, with a responsive frontend and a RESTful backend API.
 
-🌐 https://shteri-commerce.vercel.app/
+🌐 https://shteri-store.vercel.app/
 
 ## ✨ Features
 
