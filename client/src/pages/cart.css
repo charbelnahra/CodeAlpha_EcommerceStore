@@ -516,3 +516,100 @@
     padding-left: 0;
   }
 }
+
+.cart-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+}
+
+.cart-confirm-modal {
+  width: 100%;
+  max-width: 420px;
+  padding: 32px;
+  background: #faf9f6;
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+  animation: cartModalIn 0.2s ease-out;
+}
+
+.cart-confirm-icon {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f0ede7;
+  color: #a47b3c;
+  border-radius: 50%;
+}
+
+.cart-confirm-modal h2 {
+  margin-bottom: 10px;
+  color: #222;
+  font-size: 21px;
+  font-weight: 600;
+}
+
+.cart-confirm-modal p {
+  margin-bottom: 26px;
+  color: #777;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.cart-confirm-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.cart-confirm-actions button {
+  flex: 1;
+  min-height: 46px;
+  font-size: 12px;
+  font-weight: 600;
+  transition: 0.2s ease;
+}
+
+.cart-confirm-cancel {
+  border: 1px solid #ddd;
+  color: #333;
+  background: transparent;
+}
+
+.cart-confirm-cancel:hover {
+  background: #f0ede7;
+}
+
+.cart-confirm-delete {
+  border: 1px solid #a47b3c;
+  background: #a47b3c;
+  color: white;
+}
+
+.cart-confirm-delete:hover {
+  background: #89642f;
+}
+
+.cart-confirm-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@keyframes cartModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

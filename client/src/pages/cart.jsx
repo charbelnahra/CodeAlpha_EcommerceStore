@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+
 import {
   ShoppingBag,
   Trash2,
@@ -14,6 +15,7 @@ import "./cart.css";
 
 export default function Cart() {
   const navigate = useNavigate();
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
 
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
@@ -90,10 +92,6 @@ export default function Cart() {
   };
 
   const clearCart = async () => {
-    if (!window.confirm("Are you sure you want to clear your cart?")) {
-      return;
-    }
-
     setClearing(true);
     setError("");
 
@@ -101,6 +99,7 @@ export default function Cart() {
       await api("/cart", { method: "DELETE" });
       setItems([]);
       setTotal(0);
+      setShowClearConfirm(false);
     } catch (err) {
       setError(err.message || "Unable to clear your cart.");
     } finally {
@@ -142,7 +141,7 @@ export default function Cart() {
           {items.length > 0 && (
             <button
               className="cart-clear-button"
-              onClick={clearCart}
+              onClick={() => setShowClearConfirm(true)}
               disabled={clearing}
             >
               <Trash2 size={15} />
@@ -321,6 +320,40 @@ export default function Cart() {
           </>
         )}
       </div>
+      {showClearConfirm && (
+        <div className="cart-modal-overlay">
+          <div className="cart-confirm-modal">
+            <div className="cart-confirm-icon">
+              <Trash2 size={24} />
+            </div>
+
+            <h2>Clear your shopping bag?</h2>
+
+            <p>
+              Are you sure you want to remove all products from your shopping
+              bag? This action cannot be undone.
+            </p>
+
+            <div className="cart-confirm-actions">
+              <button
+                className="cart-confirm-cancel"
+                onClick={() => setShowClearConfirm(false)}
+                disabled={clearing}
+              >
+                Cancel
+              </button>
+
+              <button
+                className="cart-confirm-delete"
+                onClick={clearCart}
+                disabled={clearing}
+              >
+                {clearing ? "Clearing..." : "Yes, clear bag"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
