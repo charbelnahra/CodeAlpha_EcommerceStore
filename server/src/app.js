@@ -23,6 +23,8 @@ const productImageRoutes = require("./routes/productImageRoutes");
 const adminDashboardRoutes = require("./routes/adminDashboardRoutes");
 const couponRoutes = require("./routes/couponRoutes");
 const shippingRoutes = require("./routes/shippingRoutes");
+const userRoutes = require("./routes/userRoutes");
+const bestSellerRoutes = require("./routes/bestsellerRoutes");
 
 // ==========================================
 // SECURITY MIDDLEWARE
@@ -89,8 +91,12 @@ app.get("/", (req, res) => {
 // API ROUTES
 // ==========================================
 
-app.use("/api/auth", authLimiter, authRoutes);
-app.use("/api/auth/password", authLimiter, passwordResetRoutes);
+app.use(
+  ["/api/auth/login", "/api/auth/register", "/api/auth/password"],
+  authLimiter,
+);
+app.use("/api/auth", authRoutes);
+app.use("/api/auth/password", passwordResetRoutes);
 
 app.use("/api/products", productRoutes);
 app.use("/api/categories", categoryRoutes);
@@ -104,6 +110,8 @@ app.use("/api/product-images", productImageRoutes);
 app.use("/api/admin/dashboard", adminDashboardRoutes);
 app.use("/api/coupons", couponRoutes);
 app.use("/api/shipping", shippingRoutes);
+app.use("/api/users", userRoutes);
+app.use("/api/best-sellers", bestSellerRoutes);
 
 // ==========================================
 // UNKNOWN ROUTE HANDLER

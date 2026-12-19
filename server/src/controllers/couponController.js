@@ -117,6 +117,7 @@ exports.createCoupon = async (req, res) => {
             : null,
         expiresAt: expirationDate || null,
         createdBy: req.user.id,
+        isActive: true,
       },
     });
 

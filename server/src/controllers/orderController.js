@@ -77,220 +77,235 @@ exports.checkout = async (req, res) => {
     // CHECKOUT TRANSACTION
     // ========================================================
 
-    const order = await prisma.$transaction(async (tx) => {
-      const cart = await tx.cart.findUnique({
-        where: { userId: req.user.id },
-        include: {
-          items: {
-            include: {
-              product: true,
-            },
-          },
-        },
-      });
-
-      if (!cart || cart.items.length === 0) {
-        throw new Error("CART_EMPTY");
-      }
-
-      // Calculate original cart total.
-      let subtotal = 0;
-
-      for (const item of cart.items) {
-        if (!item.product.isActive) {
-          throw new Error("PRODUCT_UNAVAILABLE");
-        }
-
-        if (item.quantity > item.product.stockQuantity) {
-          throw new Error("INSUFFICIENT_STOCK");
-        }
-
-        subtotal += Number(item.product.price) * item.quantity;
-      }
-
-      subtotal = Number(subtotal.toFixed(2));
-
-      // ======================================================
-      // VALIDATE AND CALCULATE COUPON DISCOUNT
-      // ======================================================
-
-      let appliedCoupon = null;
-      let discountAmount = 0;
-
-      if (
-        couponCode !== undefined &&
-        couponCode !== null &&
-        couponCode !== ""
-      ) {
-        if (typeof couponCode !== "string") {
-          throw new Error("INVALID_COUPON");
-        }
-
-        const normalizedCode = couponCode.trim().toUpperCase();
-
-        appliedCoupon = await tx.coupon.findUnique({
-          where: {
-            code: normalizedCode,
-          },
-        });
-
-        if (!appliedCoupon || !appliedCoupon.isActive) {
-          throw new Error("INVALID_COUPON");
-        }
-
-        if (appliedCoupon.expiresAt && appliedCoupon.expiresAt <= new Date()) {
-          throw new Error("COUPON_EXPIRED");
-        }
-
-        if (
-          appliedCoupon.usageLimit !== null &&
-          appliedCoupon.usageCount >= appliedCoupon.usageLimit
-        ) {
-          throw new Error("COUPON_LIMIT_REACHED");
-        }
-
-        if (
-          appliedCoupon.minOrderAmount !== null &&
-          subtotal < Number(appliedCoupon.minOrderAmount)
-        ) {
-          throw new Error("MINIMUM_ORDER_NOT_MET");
-        }
-
-        if (appliedCoupon.discountType === "PERCENTAGE") {
-          discountAmount =
-            subtotal * (Number(appliedCoupon.discountValue) / 100);
-
-          if (appliedCoupon.maxDiscount !== null) {
-            discountAmount = Math.min(
-              discountAmount,
-              Number(appliedCoupon.maxDiscount),
-            );
-          }
-        } else {
-          discountAmount = Number(appliedCoupon.discountValue);
-        }
-
-        discountAmount = Math.min(discountAmount, subtotal);
-        discountAmount = Number(discountAmount.toFixed(2));
-      }
-
-      const totalAmount = Number((subtotal - discountAmount).toFixed(2));
-
-      // ======================================================
-      // CREATE ORDER
-      // ======================================================
-
-      const createdOrder = await tx.order.create({
-        data: {
-          userId: req.user.id,
-          totalAmount,
-          discountAmount,
-          couponId: appliedCoupon ? appliedCoupon.id : null,
-          couponCode: appliedCoupon ? appliedCoupon.code : null,
-
-          shippingFullName: shippingAddress.fullName,
-          shippingPhone: shippingAddress.phone,
-          shippingStreet: shippingAddress.street,
-          shippingCity: shippingAddress.city,
-          shippingCountry: shippingAddress.country,
-          shippingPostalCode: shippingAddress.postalCode,
-
-          items: {
-            create: cart.items.map((item) => ({
-              productId: item.productId,
-              quantity: item.quantity,
-              priceAtPurchase: item.product.price,
-              productNameSnapshot: item.product.name,
-            })),
-          },
-        },
-        include: {
-          items: true,
-        },
-      });
-
-      // ======================================================
-      // DEDUCT STOCK AND RECORD MOVEMENTS
-      // ======================================================
-
-      for (const item of cart.items) {
-        const previousQuantity = item.product.stockQuantity;
-        const newQuantity = previousQuantity - item.quantity;
-
-        const stockUpdate = await tx.product.updateMany({
-          where: {
-            id: item.productId,
-            isActive: true,
-            stockQuantity: {
-              gte: item.quantity,
-            },
-          },
-          data: {
-            stockQuantity: {
-              decrement: item.quantity,
-            },
-          },
-        });
-
-        if (stockUpdate.count !== 1) {
-          throw new Error("INSUFFICIENT_STOCK");
-        }
-
-        await tx.stockMovement.create({
-          data: {
-            productId: item.productId,
-            adminId: null,
-            previousQuantity,
-            newQuantity,
-            changeAmount: -item.quantity,
-            reason: `Order #${createdOrder.id} checkout`,
-          },
-        });
-      }
-
-      // ======================================================
-      // INCREMENT COUPON USAGE
-      // ======================================================
-
-      if (appliedCoupon) {
-        const couponUpdate = await tx.coupon.updateMany({
-          where: {
-            id: appliedCoupon.id,
-            isActive: true,
-            OR: [
-              { usageLimit: null },
-              { usageCount: { lt: appliedCoupon.usageLimit ?? 0 } },
-            ],
-            AND: [
-              {
-                OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+    const order = await prisma.$transaction(
+      async (tx) => {
+        const cart = await tx.cart.findUnique({
+          where: { userId: req.user.id },
+          include: {
+            items: {
+              include: {
+                product: true,
               },
-            ],
-          },
-          data: {
-            usageCount: {
-              increment: 1,
             },
           },
         });
 
-        if (couponUpdate.count !== 1) {
-          throw new Error("COUPON_NO_LONGER_AVAILABLE");
+        if (!cart || cart.items.length === 0) {
+          throw new Error("CART_EMPTY");
         }
-      }
 
-      // ======================================================
-      // CLEAR CART
-      // ======================================================
+        // Calculate original cart total.
+        let subtotal = 0;
 
-      await tx.cartItem.deleteMany({
-        where: {
-          cartId: cart.id,
-        },
-      });
+        for (const item of cart.items) {
+          if (!item.product.isActive) {
+            throw new Error("PRODUCT_UNAVAILABLE");
+          }
 
-      return createdOrder;
-    });
+          if (item.quantity > item.product.stockQuantity) {
+            throw new Error("INSUFFICIENT_STOCK");
+          }
+
+          subtotal += Number(item.product.price) * item.quantity;
+        }
+
+        subtotal = Number(subtotal.toFixed(2));
+
+        // ======================================================
+        // VALIDATE AND CALCULATE COUPON DISCOUNT
+        // ======================================================
+
+        let appliedCoupon = null;
+        let discountAmount = 0;
+
+        if (
+          couponCode !== undefined &&
+          couponCode !== null &&
+          couponCode !== ""
+        ) {
+          if (typeof couponCode !== "string") {
+            throw new Error("INVALID_COUPON");
+          }
+
+          const normalizedCode = couponCode.trim().toUpperCase();
+
+          appliedCoupon = await tx.coupon.findUnique({
+            where: {
+              code: normalizedCode,
+            },
+          });
+
+          if (!appliedCoupon || !appliedCoupon.isActive) {
+            throw new Error("INVALID_COUPON");
+          }
+
+          if (
+            appliedCoupon.expiresAt &&
+            appliedCoupon.expiresAt <= new Date()
+          ) {
+            throw new Error("COUPON_EXPIRED");
+          }
+
+          if (
+            appliedCoupon.usageLimit !== null &&
+            appliedCoupon.usageCount >= appliedCoupon.usageLimit
+          ) {
+            throw new Error("COUPON_LIMIT_REACHED");
+          }
+
+          if (
+            appliedCoupon.minOrderAmount !== null &&
+            subtotal < Number(appliedCoupon.minOrderAmount)
+          ) {
+            throw new Error("MINIMUM_ORDER_NOT_MET");
+          }
+
+          if (appliedCoupon.discountType === "PERCENTAGE") {
+            discountAmount =
+              subtotal * (Number(appliedCoupon.discountValue) / 100);
+
+            if (appliedCoupon.maxDiscount !== null) {
+              discountAmount = Math.min(
+                discountAmount,
+                Number(appliedCoupon.maxDiscount),
+              );
+            }
+          } else {
+            discountAmount = Number(appliedCoupon.discountValue);
+          }
+
+          discountAmount = Math.min(discountAmount, subtotal);
+          discountAmount = Number(discountAmount.toFixed(2));
+        }
+
+        const totalAmount = Number((subtotal - discountAmount).toFixed(2));
+
+        // ======================================================
+        // CREATE ORDER
+        // ======================================================
+
+        const createdOrder = await tx.order.create({
+          data: {
+            userId: req.user.id,
+            totalAmount,
+            discountAmount,
+            couponId: appliedCoupon ? appliedCoupon.id : null,
+            couponCode: appliedCoupon ? appliedCoupon.code : null,
+
+            shippingFullName: shippingAddress.fullName,
+            shippingPhone: shippingAddress.phone,
+            shippingStreet: shippingAddress.street,
+            shippingCity: shippingAddress.city,
+            shippingCountry: shippingAddress.country,
+            shippingPostalCode: shippingAddress.postalCode,
+
+            items: {
+              create: cart.items.map((item) => ({
+                productId: item.productId,
+                quantity: item.quantity,
+                priceAtPurchase: item.product.price,
+                productNameSnapshot: item.product.name,
+              })),
+            },
+          },
+          include: {
+            items: true,
+          },
+        });
+
+        // ======================================================
+        // DEDUCT STOCK AND RECORD MOVEMENTS
+        // ======================================================
+
+        for (const item of cart.items) {
+          const stockUpdate = await tx.product.updateMany({
+            where: {
+              id: item.productId,
+              isActive: true,
+              stockQuantity: {
+                gte: item.quantity,
+              },
+            },
+            data: {
+              stockQuantity: {
+                decrement: item.quantity,
+              },
+            },
+          });
+
+          if (stockUpdate.count !== 1) {
+            throw new Error("INSUFFICIENT_STOCK");
+          }
+
+          // Read after the update so the history matches the real stock.
+          const { stockQuantity: newQuantity } = await tx.product.findUnique({
+            where: { id: item.productId },
+            select: { stockQuantity: true },
+          });
+          const previousQuantity = newQuantity + item.quantity;
+
+          await tx.stockMovement.create({
+            data: {
+              productId: item.productId,
+              adminId: null,
+              previousQuantity,
+              newQuantity,
+              changeAmount: -item.quantity,
+              reason: `Order #${createdOrder.id} checkout`,
+            },
+          });
+        }
+
+        // ======================================================
+        // INCREMENT COUPON USAGE
+        // ======================================================
+
+        if (appliedCoupon) {
+          const couponUpdate = await tx.coupon.updateMany({
+            where: {
+              id: appliedCoupon.id,
+              isActive: true,
+              OR: [
+                { usageLimit: null },
+                { usageCount: { lt: appliedCoupon.usageLimit ?? 0 } },
+              ],
+              AND: [
+                {
+                  OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+                },
+              ],
+            },
+            data: {
+              usageCount: {
+                increment: 1,
+              },
+            },
+          });
+
+          if (couponUpdate.count !== 1) {
+            throw new Error("COUPON_NO_LONGER_AVAILABLE");
+          }
+        }
+
+        // ======================================================
+        // CLEAR CART
+        // ======================================================
+
+        // Fails if another request already checked out this cart.
+        const removed = await tx.cartItem.deleteMany({
+          where: {
+            id: { in: cart.items.map((item) => item.id) },
+          },
+        });
+
+        if (removed.count !== cart.items.length) {
+          throw new Error("CART_CHANGED");
+        }
+
+        return createdOrder;
+      },
+      { timeout: 15000 },
+    );
 
     return res.status(201).json({
       message: "Order created successfully",
@@ -320,6 +335,7 @@ exports.checkout = async (req, res) => {
       COUPON_LIMIT_REACHED: [400, "This coupon has reached its usage limit"],
       MINIMUM_ORDER_NOT_MET: [400, "Minimum order amount not reached"],
       COUPON_NO_LONGER_AVAILABLE: [400, "This coupon is no longer available"],
+      CART_CHANGED: [409, "Your cart changed. Please check it and try again."],
     };
 
     if (errors[error.message]) {
@@ -476,10 +492,7 @@ const restoreOrderStock = async (tx, order) => {
       throw new Error("PRODUCT_NOT_FOUND");
     }
 
-    const previousQuantity = product.stockQuantity;
-    const newQuantity = previousQuantity + item.quantity;
-
-    await tx.product.update({
+    const { stockQuantity: newQuantity } = await tx.product.update({
       where: {
         id: item.productId,
       },
@@ -488,7 +501,11 @@ const restoreOrderStock = async (tx, order) => {
           increment: item.quantity,
         },
       },
+      select: {
+        stockQuantity: true,
+      },
     });
+    const previousQuantity = newQuantity - item.quantity;
 
     await tx.stockMovement.create({
       data: {
@@ -501,7 +518,18 @@ const restoreOrderStock = async (tx, order) => {
       },
     });
   }
+
+  // Give the coupon use back.
+  if (order.couponId) {
+    await tx.coupon.updateMany({
+      where: { id: order.couponId, usageCount: { gt: 0 } },
+      data: { usageCount: { decrement: 1 } },
+    });
+  }
 };
+
+// Also used by the payment controller for refunds.
+exports.restoreOrderStock = restoreOrderStock;
 
 // ============================================================
 // PATCH /api/orders/:id/status

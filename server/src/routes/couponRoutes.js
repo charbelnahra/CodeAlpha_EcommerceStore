@@ -100,20 +100,32 @@ const updateCouponValidation = [
 
   body("description").optional().isString().trim().isLength({ max: 500 }),
 
-  body("minOrderAmount").optional().isFloat({ min: 0 }),
+  // Allow null to clear optional fields
+  body("minOrderAmount")
+    .optional({ values: "null" })
+    .isFloat({ min: 0 })
+    .withMessage("Minimum order amount cannot be negative"),
 
-  body("maxDiscount").optional().isFloat({ gt: 0 }),
+  body("maxDiscount")
+    .optional({ values: "null" })
+    .isFloat({ gt: 0 })
+    .withMessage("Maximum discount must be greater than zero"),
 
-  body("usageLimit").optional().isInt({ min: 1 }),
+  body("usageLimit")
+    .optional({ values: "null" })
+    .isInt({ min: 1 })
+    .withMessage("Usage limit must be a positive integer"),
 
-  body("expiresAt").optional().isISO8601(),
+  body("expiresAt")
+    .optional({ values: "null" })
+    .isISO8601()
+    .withMessage("Enter a valid expiration date"),
 
   body("isActive").optional().isBoolean(),
 
   validateRequest,
 ];
 
-// Public coupon validation
 const validateCouponRequest = [
   body("code")
     .trim()

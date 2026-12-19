@@ -89,9 +89,9 @@ exports.resetPassword = async (req, res) => {
       });
     }
 
-    if (newPassword.length < 8 || newPassword.length > 72) {
+    if (newPassword.length < 8 || Buffer.byteLength(newPassword, "utf8") > 72) {
       return res.status(400).json({
-        message: "Password must be between 8 and 72 characters",
+        message: "Password must be at least 8 characters and at most 72 bytes",
       });
     }
 
@@ -136,7 +136,7 @@ exports.resetPassword = async (req, res) => {
 
       await tx.user.update({
         where: { id: resetRecord.userId },
-        data: { passwordHash },
+        data: { passwordHash, passwordChangedAt: now },
       });
 
       // Invalidate every other unused reset token for this user

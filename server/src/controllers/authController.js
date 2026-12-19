@@ -2,6 +2,9 @@ const prisma = require("../config/prisma");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
+// Compared against when no user exists, so login takes similar time either way
+const DUMMY_HASH = bcrypt.hashSync("dummy-password", 12);
+
 // ==========================================
 // GENERATE JWT
 // ==========================================
@@ -48,6 +51,7 @@ exports.register = async (req, res) => {
 
     if (
       typeof email !== "string" ||
+      email.length > 254 ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
     ) {
       return res.status(400).json({
@@ -58,10 +62,10 @@ exports.register = async (req, res) => {
     if (
       typeof password !== "string" ||
       password.length < 8 ||
-      password.length > 72
+      Buffer.byteLength(password, "utf8") > 72
     ) {
       return res.status(400).json({
-        message: "Password must be between 8 and 72 characters",
+        message: "Password must be at least 8 characters and at most 72 bytes",
       });
     }
 
@@ -142,15 +146,12 @@ exports.login = async (req, res) => {
       where: { email: normalizedEmail },
     });
 
-    if (!user) {
-      return res.status(401).json({
-        message: "Invalid email or password",
-      });
-    }
+    const isPasswordValid = await bcrypt.compare(
+      password,
+      user ? user.passwordHash : DUMMY_HASH,
+    );
 
-    const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
-
-    if (!isPasswordValid) {
+    if (!user || !isPasswordValid) {
       return res.status(401).json({
         message: "Invalid email or password",
       });

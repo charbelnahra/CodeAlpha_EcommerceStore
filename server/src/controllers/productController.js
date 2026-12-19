@@ -216,6 +216,11 @@ exports.getProductById = async (req, res) => {
       },
       include: {
         category: true,
+        images: {
+          orderBy: {
+            position: "asc",
+          },
+        },
       },
     });
 
@@ -426,12 +431,35 @@ exports.updateProduct = async (req, res) => {
       data.isActive = isActive;
     }
 
-    const product = await prisma.product.update({
-      where: { id },
-      data,
-      include: {
-        category: true,
-      },
+    // Record a stock movement if this update changes the stock.
+    const product = await prisma.$transaction(async (tx) => {
+      const before = await tx.product.findUnique({
+        where: { id },
+        select: { stockQuantity: true },
+      });
+
+      const updated = await tx.product.update({
+        where: { id },
+        data,
+        include: {
+          category: true,
+        },
+      });
+
+      if (updated.stockQuantity !== before.stockQuantity) {
+        await tx.stockMovement.create({
+          data: {
+            productId: id,
+            adminId: req.user.id,
+            previousQuantity: before.stockQuantity,
+            newQuantity: updated.stockQuantity,
+            changeAmount: updated.stockQuantity - before.stockQuantity,
+            reason: "Product update",
+          },
+        });
+      }
+
+      return updated;
     });
 
     return res.status(200).json({

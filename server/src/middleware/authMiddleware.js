@@ -32,7 +32,9 @@ exports.protect = async (req, res, next) => {
     }
 
     // Verify JWT signature and expiration
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, process.env.JWT_SECRET, {
+      algorithms: ["HS256"],
+    });
 
     // Validate token payload
     const userId = Number(decoded.id);
@@ -50,12 +52,23 @@ exports.protect = async (req, res, next) => {
         id: true,
         email: true,
         role: true,
+        passwordChangedAt: true,
       },
     });
 
     if (!user) {
       return res.status(401).json({
         message: "User account no longer exists",
+      });
+    }
+
+    // Reject tokens issued before the last password reset (iat is in seconds)
+    if (
+      user.passwordChangedAt &&
+      decoded.iat < Math.floor(user.passwordChangedAt.getTime() / 1000)
+    ) {
+      return res.status(401).json({
+        message: "Session expired. Please log in again.",
       });
     }
 

@@ -1,7 +1,5 @@
-const {
-  serializeJsonQuery,
-} = require("../../generated/prisma/runtime/library");
 const prisma = require("../config/prisma");
+const { restoreOrderStock } = require("./orderController");
 
 // Create a payment for an order
 exports.createPayment = async (req, res) => {
@@ -239,55 +237,79 @@ exports.updatePaymentStatus = async (req, res) => {
       });
     }
 
-    const updatedPayment = await prisma.$transaction(async (tx) => {
-      const payment = await tx.payment.findUnique(
-        {
+    const updatedPayment = await prisma.$transaction(
+      async (tx) => {
+        const payment = await tx.payment.findUnique({
           where: { id: paymentId },
-          include: { order: true },
-        },
-        { isolationLevel: "Serializable" },
-      );
-
-      if (!payment) {
-        throw new Error("PAYMENT_NOT_FOUND");
-      }
-
-      const validTransitions = {
-        PENDING: ["SUCCEEDED", "FAILED"],
-        FAILED: ["SUCCEEDED"],
-        SUCCEEDED: ["REFUNDED"],
-        REFUNDED: [],
-      };
-
-      if (!validTransitions[payment.status]?.includes(status)) {
-        throw new Error("INVALID_PAYMENT_TRANSITION");
-      }
-
-      if (status === "SUCCEEDED" && payment.order.status !== "PENDING") {
-        throw new Error("ORDER_NOT_PAYABLE");
-      }
-
-      if (status === "SUCCEEDED") {
-        const orderUpdate = await tx.order.updateMany({
-          where: {
-            id: payment.orderId,
-            status: "PENDING",
-          },
-          data: {
-            status: "PAID",
-          },
+          include: { order: { include: { items: true } } },
         });
 
-        if (orderUpdate.count !== 1) {
-          throw new Error("ORDER_STATUS_CONFLICT");
+        if (!payment) {
+          throw new Error("PAYMENT_NOT_FOUND");
         }
-      }
 
-      return tx.payment.update({
-        where: { id: paymentId },
-        data: { status },
-      });
-    });
+        const validTransitions = {
+          PENDING: ["SUCCEEDED", "FAILED"],
+          FAILED: ["SUCCEEDED"],
+          SUCCEEDED: ["REFUNDED"],
+          REFUNDED: [],
+        };
+
+        if (!validTransitions[payment.status]?.includes(status)) {
+          throw new Error("INVALID_PAYMENT_TRANSITION");
+        }
+
+        if (
+          status === "SUCCEEDED" &&
+          payment.provider !== "CASH_ON_DELIVERY" &&
+          payment.order.status !== "PENDING"
+        ) {
+          throw new Error("ORDER_NOT_PAYABLE");
+        }
+
+        if (status === "SUCCEEDED" && payment.provider !== "CASH_ON_DELIVERY") {
+          const orderUpdate = await tx.order.updateMany({
+            where: {
+              id: payment.orderId,
+              status: "PENDING",
+            },
+            data: {
+              status: "PAID",
+            },
+          });
+
+          if (orderUpdate.count !== 1) {
+            throw new Error("ORDER_STATUS_CONFLICT");
+          }
+        }
+        // Only update if no other request changed the payment first.
+        const paymentUpdate = await tx.payment.updateMany({
+          where: { id: paymentId, status: payment.status },
+          data: { status },
+        });
+
+        if (paymentUpdate.count !== 1) {
+          throw new Error("PAYMENT_STATUS_CONFLICT");
+        }
+
+        // A refund before shipping cancels the order and returns the stock.
+        if (status === "REFUNDED" && payment.order.status === "PAID") {
+          const cancelled = await tx.order.updateMany({
+            where: { id: payment.orderId, status: "PAID" },
+            data: { status: "CANCELLED" },
+          });
+
+          if (cancelled.count !== 1) {
+            throw new Error("PAYMENT_STATUS_CONFLICT");
+          }
+
+          await restoreOrderStock(tx, payment.order);
+        }
+
+        return tx.payment.findUnique({ where: { id: paymentId } });
+      },
+      { timeout: 15000 },
+    );
 
     return res.status(200).json({
       message: "Payment status updated successfully",
@@ -310,6 +332,12 @@ exports.updatePaymentStatus = async (req, res) => {
     ) {
       return res.status(409).json({
         message: "The order cannot be marked as paid",
+      });
+    }
+
+    if (error.message === "PAYMENT_STATUS_CONFLICT") {
+      return res.status(409).json({
+        message: "Payment or order changed. Please try again.",
       });
     }
 

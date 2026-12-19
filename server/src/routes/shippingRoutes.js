@@ -38,12 +38,14 @@ const validateOrderId = [
 // Shipping update validation
 const updateShippingValidation = [
   body("shippingCarrier")
+    .optional()
     .trim()
     .notEmpty()
     .withMessage("Shipping carrier is required")
     .isLength({ max: 100 }),
 
   body("trackingNumber")
+    .optional()
     .trim()
     .notEmpty()
     .withMessage("Tracking number is required")
