@@ -24,16 +24,31 @@ export default function Cart() {
   const [removingId, setRemovingId] = useState(null);
   const [clearing, setClearing] = useState(false);
   const [error, setError] = useState("");
-
+  const notifyCartUpdated = (count) => {
+    window.dispatchEvent(
+      new CustomEvent("cartUpdated", {
+        detail: { count },
+      }),
+    );
+  };
   const loadCart = async () => {
     setLoading(true);
     setError("");
 
     try {
       const data = await api("/cart");
-      setItems(data.items || []);
-      window.dispatchEvent(new Event("cartUpdated"));
+
+      const cartItems = data.items || [];
+
+      setItems(cartItems);
       setTotal(Number(data.total || 0));
+
+      const cartCount = cartItems.reduce(
+        (sum, item) => sum + Number(item.quantity || 0),
+        0,
+      );
+
+      notifyCartUpdated(cartCount);
     } catch (err) {
       setError(err.message || "Unable to load your cart.");
 
@@ -66,6 +81,17 @@ export default function Cart() {
         body: { quantity },
       });
 
+      const updatedItems = items.map((item) =>
+        item.product.id === productId ? { ...item, quantity } : item,
+      );
+
+      const cartCount = updatedItems.reduce(
+        (sum, item) => sum + Number(item.quantity || 0),
+        0,
+      );
+
+      notifyCartUpdated(cartCount);
+
       await loadCart();
     } catch (err) {
       setError(err.message || "Unable to update quantity.");
@@ -83,6 +109,17 @@ export default function Cart() {
         method: "DELETE",
       });
 
+      const updatedItems = items.filter(
+        (item) => item.product.id !== productId,
+      );
+
+      const cartCount = updatedItems.reduce(
+        (sum, item) => sum + Number(item.quantity || 0),
+        0,
+      );
+
+      notifyCartUpdated(cartCount);
+
       await loadCart();
     } catch (err) {
       setError(err.message || "Unable to remove product.");
@@ -90,7 +127,6 @@ export default function Cart() {
       setRemovingId(null);
     }
   };
-
   const clearCart = async () => {
     setClearing(true);
     setError("");
@@ -99,6 +135,7 @@ export default function Cart() {
       await api("/cart", { method: "DELETE" });
       setItems([]);
       setTotal(0);
+      notifyCartUpdated(0);
       setShowClearConfirm(false);
     } catch (err) {
       setError(err.message || "Unable to clear your cart.");

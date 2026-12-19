@@ -292,7 +292,9 @@ export default function AdminProducts() {
                   <th className="px-5 py-4 font-medium">Category</th>
                   <th className="px-5 py-4 font-medium">Price</th>
                   <th className="px-5 py-4 font-medium">Stock</th>
-                  <th className="px-5 py-4 font-medium">Status</th>
+                  <th className="min-w-[120px] whitespace-nowrap px-5 py-4 font-medium">
+                    Status
+                  </th>
                   <th className="px-5 py-4 text-right font-medium">Actions</th>
                 </tr>
               </thead>
@@ -337,15 +339,13 @@ export default function AdminProducts() {
                       </td>
 
                       <td className="px-5 py-4 text-gray-600">{stock}</td>
-
-                      <td className="px-5 py-4">
+                      <td className="whitespace-nowrap px-5 py-4">
                         <span
-                          className={`rounded-full px-3 py-1 text-xs font-medium ${stockStyle(stock)}`}
+                          className={`inline-flex items-center justify-center whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ${stockStyle(stock)}`}
                         >
                           {getStockStatus(stock)}
                         </span>
                       </td>
-
                       <td className="px-5 py-4">
                         <div className="flex justify-end gap-2">
                           <button

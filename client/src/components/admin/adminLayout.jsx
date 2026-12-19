@@ -143,8 +143,8 @@ export default function AdminLayout() {
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="hidden text-right sm:block">
-              <p className="text-sm font-semibold text-[#292929]">
+            <div className="block text right">
+              <p className="text-sm font-semibold text-[#292929] text-center">
                 {user?.name || "Administrator"}
               </p>
               <p className="text-xs text-gray-400">Administrator</p>

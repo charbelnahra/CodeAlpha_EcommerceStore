@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { ShoppingBag } from "lucide-react";
 import { api } from "../api";
 
@@ -7,6 +8,38 @@ export default function FeaturedCarousel() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [touchStart, setTouchStart] = useState(null);
+  const [touchEnd, setTouchEnd] = useState(null);
+
+  const minSwipeDistance = 50;
+
+  const handleTouchStart = (e) => {
+    setTouchStart(e.targetTouches[0].clientX);
+    setTouchEnd(null);
+  };
+
+  const handleTouchMove = (e) => {
+    setTouchEnd(e.targetTouches[0].clientX);
+  };
+
+  const handleTouchEnd = () => {
+    if (touchStart === null || touchEnd === null) return;
+
+    const distance = touchStart - touchEnd;
+
+    if (Math.abs(distance) < minSwipeDistance) return;
+
+    if (distance > 0) {
+      setActiveIndex((current) => (current + 1) % products.length);
+    } else {
+      setActiveIndex((current) =>
+        current === 0 ? products.length - 1 : current - 1,
+      );
+    }
+
+    setTouchStart(null);
+    setTouchEnd(null);
+  };
 
   // Load the 5 most recently added products
   useEffect(() => {
@@ -57,6 +90,17 @@ export default function FeaturedCarousel() {
     return () => clearInterval(timer);
   }, [products.length]);
 
+  // Manual navigation
+  const showPrevious = () => {
+    setActiveIndex((current) =>
+      current === 0 ? products.length - 1 : current - 1,
+    );
+  };
+
+  const showNext = () => {
+    setActiveIndex((current) => (current + 1) % products.length);
+  };
+
   if (loading) {
     return (
       <section className="mx-auto my-6 md:my-10 max-w-7xl px-4">
@@ -104,16 +148,23 @@ export default function FeaturedCarousel() {
 
   return (
     <section className="mx-auto my-6 md:my-10 max-w-7xl px-4">
-      <div className="group relative overflow-hidden rounded-[1.5rem] md:rounded-[2rem] border border-[#E6DFD3] bg-[#F0EDE7] shadow-sm">
+      <div
+        className="group relative overflow-hidden rounded-[1.5rem] md:rounded-[2rem] border border-[#E6DFD3] bg-[#F0EDE7] shadow-sm touch-pan-y select-none"
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+      >
         {/* Decorative background */}
         <div className="pointer-events-none absolute -right-20 -top-28 h-60 w-60 md:h-80 md:w-80 rounded-full bg-[#C69B55]/10 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-32 left-1/3 h-60 w-60 md:h-80 md:w-80 rounded-full bg-white/70 blur-3xl" />
 
         <div className="relative grid min-h-[350px] md:min-h-[470px] items-center md:grid-cols-2">
-          {/* Product information */}
-          <div
+          {/* Product information - clickable */}
+          <Link
+            to={`/products/${product.id}`}
             key={`info-${product.id}`}
-            className="animate-[fadeIn_700ms_ease_both] z-10 flex flex-col justify-center px-6 py-7 md:px-14 md:py-14 lg:px-20"
+            aria-label={`View ${product.name}`}
+            className="animate-[fadeIn_700ms_ease_both] z-10 flex flex-col justify-center px-6 py-7 md:px-14 md:py-14 lg:px-20 cursor-pointer"
           >
             <div className="mb-4 md:mb-7 flex items-center gap-2">
               <span className="text-[10px] md:text-xs font-semibold uppercase tracking-[0.28em] text-[#A47B3C]">
@@ -125,7 +176,7 @@ export default function FeaturedCarousel() {
               {product.category?.name || "New arrival"}
             </p>
 
-            <h1 className="max-w-lg text-3xl md:text-5xl lg:text-[3.5rem] font-semibold leading-[1.15] tracking-tight text-[#222222]">
+            <h1 className="max-w-lg text-3xl md:text-5xl lg:text-[3.5rem] font-semibold leading-[1.15] tracking-tight text-[#222222] transition-colors hover:text-[#A47B3C]">
               {product.name}
             </h1>
 
@@ -155,24 +206,27 @@ export default function FeaturedCarousel() {
                 New in our store
               </span>
             </div>
-          </div>
+          </Link>
 
-          {/* Product image */}
-          <div className="relative flex min-h-[190px] md:min-h-[470px] items-center justify-center px-8 pb-12 pt-2 md:px-12 md:py-12">
-            {/* Product image */}
+          {/* Product image - clickable */}
+          <Link
+            to={`/products/${product.id}`}
+            key={`image-${product.id}`}
+            aria-label={`View ${product.name}`}
+            className="relative flex min-h-[190px] md:min-h-[470px] items-center justify-center px-8 pb-12 pt-2 md:px-12 md:py-12 cursor-pointer"
+          >
             {image ? (
               <img
-                key={image}
                 src={image}
                 alt={product.name}
-                className="relative z-10 h-[180px] md:h-[360px] w-full animate-[productReveal_900ms_ease_both] object-contain drop-shadow-xl"
+                className="relative z-10 h-[180px] md:h-[360px] w-full animate-[productReveal_900ms_ease_both] object-contain drop-shadow-xl transition-transform duration-500 hover:scale-105"
               />
             ) : (
               <div className="relative z-10 flex h-[180px] md:h-[360px] w-full items-center justify-center">
                 <ShoppingBag className="h-16 w-16 md:h-20 md:w-20 text-[#C69B55]" />
               </div>
             )}
-          </div>
+          </Link>
         </div>
 
         {/* Pagination */}

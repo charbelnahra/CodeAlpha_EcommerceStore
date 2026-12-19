@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   DollarSign,
   ShoppingBag,
@@ -507,12 +508,12 @@ export default function AdminDashboard() {
                 Your latest customer orders
               </p>
             </div>
-            <a
-              href="/admin/orders"
-              className="text-xs font-semibold text-[#A17A3E] hover:underline"
+            <Link
+              to="/admin/orders"
+              className="group flex items-center gap-1.5 text-sm font-semibold text-[#A17A3E] transition hover:text-[#292929]"
             >
               View all
-            </a>
+            </Link>
           </div>
 
           {orders.length === 0 ? (

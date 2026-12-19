@@ -82,6 +82,21 @@ export default function ProductDetails() {
         },
       });
 
+      // Get the latest cart count from the backend
+      const cartData = await api("/cart");
+
+      const cartCount = (cartData.items || []).reduce(
+        (sum, item) => sum + Number(item.quantity || 0),
+        0,
+      );
+
+      // Notify the navbar immediately
+      window.dispatchEvent(
+        new CustomEvent("cartUpdated", {
+          detail: { count: cartCount },
+        }),
+      );
+
       setMessage("Product added to your cart successfully.");
     } catch (err) {
       setError(err.message || "Unable to add this product to your cart.");
