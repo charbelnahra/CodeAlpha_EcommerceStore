@@ -32,12 +32,13 @@ const bestSellerRoutes = require("./routes/bestsellerRoutes");
 
 app.use(helmet());
 
-const allowedOrigins = [process.env.CLIENT_URL || "http://localhost:3000"];
+const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:5173")
+  .split(",")
+  .map((origin) => origin.trim().replace(/\/$/, ""));
 
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow requests without an Origin header (Postman/server-to-server).
       if (!origin || allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
