@@ -5,6 +5,9 @@ const rateLimit = require("express-rate-limit");
 
 const app = express();
 
+// Railway runs behind a proxy; needed for correct client IPs (rate limiting)
+app.set("trust proxy", 1);
+
 // ==========================================
 // ROUTES
 // ==========================================
@@ -43,9 +46,15 @@ app.use(
         return callback(null, true);
       }
 
-      return callback(new Error("Not allowed by CORS"));
+      console.warn(
+        "CORS blocked origin:",
+        origin,
+        "| allowed:",
+        allowedOrigins,
+      );
+      return callback(null, false);
     },
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
   }),
 );
@@ -96,8 +105,8 @@ app.use(
   ["/api/auth/login", "/api/auth/register", "/api/auth/password"],
   authLimiter,
 );
-app.use("/api/auth", authRoutes);
 app.use("/api/auth/password", passwordResetRoutes);
+app.use("/api/auth", authRoutes);
 
 app.use("/api/products", productRoutes);
 app.use("/api/categories", categoryRoutes);
